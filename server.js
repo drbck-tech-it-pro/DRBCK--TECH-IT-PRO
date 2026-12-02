@@ -375,7 +375,7 @@ function getClientIP(req) {
 }
 
 // --------------------------------------------------
-// RECUPERATION DES SERVICES PUBLIES
+// RECUPERATION DES CONTENUS PUBLICS POUR L'ASSISTANT
 // --------------------------------------------------
 
 async function getPublicServices() {
@@ -384,27 +384,44 @@ async function getPublicServices() {
   );
 }
 
+async function getPublicProducts() {
+  return await supabaseRequest(
+    "products?select=id,name,description,price,currency,product_type,image_url,stock,active,publication_status,created_at&active=eq.true&publication_status=eq.published&order=created_at.desc"
+  );
+}
+
+async function getPublicArticles() {
+  return await supabaseRequest(
+    "business_articles?select=id,title,content,image_url,publication_status,created_at&publication_status=eq.published&order=created_at.desc"
+  );
+}
+
 // --------------------------------------------------
 // INSTRUCTIONS DE DRBCK TECH IA
 // --------------------------------------------------
 
-function buildAIInstructions(services) {
-  const serviceList = JSON.stringify(services || []);
+function buildAIInstructions(catalog) {
+  const serviceList = JSON.stringify(catalog.services || []);
+  const productList = JSON.stringify(catalog.products || []);
+  const articleList = JSON.stringify(catalog.articles || []);
 
   return [
-    "Tu es DRBCK TECH IA.",
-    "Tu es l'assistant officiel de DRBCK TECH.IT.PRO.",
+    "Tu es DRBCK TECH IA, l'assistant officiel de DRBCK TECH.IT.PRO.",
     "L'entreprise est située à Likasi, en République démocratique du Congo.",
-    "Réponds toujours en français.",
-    "Sois poli, simple, professionnel et précis.",
-    "Ne dis jamais que tu es ChatGPT.",
-    "Ne prétends jamais être un humain.",
-    "Présente les services et les prix uniquement à partir de la liste fournie.",
-    "N'invente jamais un prix.",
-    "Si un prix n'est pas disponible, dis au client de contacter l'entreprise.",
+    "Réponds toujours en français, avec politesse, simplicité et précision.",
+    "Ne dis jamais que tu es ChatGPT et ne prétends jamais être un humain.",
+    "Tu peux renseigner les clients sur les services, les produits de la boutique et les articles publiés.",
+    "Utilise exclusivement les données ci-dessous pour annoncer un nom, une description, un prix, un stock ou une disponibilité.",
+    "N'invente jamais de produit, de service, d'article, de prix ou de stock.",
+    "Pour les produits, indique le prix et la devise enregistrés. Si le stock est null ou absent, ne prétends pas connaître la quantité disponible.",
+    "Si une information demandée ne figure pas dans les données, dis clairement qu'elle n'est pas disponible et propose de contacter l'entreprise.",
     "Pour contacter l'entreprise sur WhatsApp : +243 972 052 103.",
-    "Voici les services actuellement publiés dans la base de données :",
-    serviceList
+    "SERVICES ACTIFS ET PUBLIES :",
+    serviceList,
+    "PRODUITS ACTIFS ET PUBLIES DE LA BOUTIQUE :",
+    productList,
+    "ARTICLES PUBLIES :",
+    articleList
   ].join("\n");
 }
 
@@ -2705,9 +2722,13 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const services = await getPublicServices();
+      const [services, products, articles] = await Promise.all([
+        getPublicServices(),
+        getPublicProducts(),
+        getPublicArticles()
+      ]);
 
-      const instructions = buildAIInstructions(services);
+      const instructions = buildAIInstructions({ services, products, articles });
 
       const groqResponse = await fetch(
         "https://api.groq.com/openai/v1/responses",
