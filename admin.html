@@ -2294,6 +2294,9 @@ function organizeAdminInterface() {
   }));
   document.getElementById("adminMenuLogout")?.addEventListener("click", () => logout());
 
+  let originalAccountEmail = "";
+  let originalAccountPhone = "";
+
   async function loadAccountSettings() {
     const box = document.getElementById("adminAccountDetails");
     try {
@@ -2301,6 +2304,8 @@ function organizeAdminInterface() {
       const a = data.account || {};
       const emailInput = document.getElementById("accountEmail");
       const phoneInput = document.getElementById("accountPhone");
+      originalAccountEmail = String(a.email || "").trim().toLowerCase();
+      originalAccountPhone = String(a.phone || "").trim();
       if (emailInput && !emailInput.value) emailInput.value = a.email || "";
       if (phoneInput && !phoneInput.value) phoneInput.value = a.phone || "";
       box.innerHTML = '<div class="stat"><span>Nom du compte</span><strong style="font-size:16px">' +
@@ -2319,13 +2324,22 @@ function organizeAdminInterface() {
   document.getElementById("adminAccountForm")?.addEventListener("submit", async event => {
     event.preventDefault();
     const button = document.getElementById("saveAccountButton");
-    const payload = {
-      email: document.getElementById("accountEmail").value.trim(),
-      phone: document.getElementById("accountPhone").value.trim(),
-      password: document.getElementById("accountPassword").value
-    };
-    if (!payload.email && !payload.phone && !payload.password) {
-      showMessage("accountMessage", "Saisis au moins une information à modifier.");
+    const enteredEmail = document.getElementById("accountEmail").value.trim();
+    const enteredPhone = document.getElementById("accountPhone").value.trim();
+    const enteredPassword = document.getElementById("accountPassword").value;
+    const payload = {};
+    // N'envoyer que les coordonnées réellement modifiées : cela évite
+    // de déclencher une vérification SMS pour le numéro déjà enregistré.
+    if (enteredEmail && enteredEmail.toLowerCase() !== originalAccountEmail) {
+      payload.email = enteredEmail;
+    }
+    if (enteredPhone && enteredPhone !== originalAccountPhone) {
+      payload.phone = enteredPhone;
+    }
+    if (enteredPassword) payload.password = enteredPassword;
+
+    if (!Object.keys(payload).length) {
+      showMessage("accountMessage", "Aucune modification détectée. Modifie l’e-mail, le téléphone ou saisis un nouveau mot de passe.");
       return;
     }
     button.disabled = true;
